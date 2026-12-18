@@ -4,6 +4,9 @@
 NOTE: It is playable in browser at owenkeyt.github.io/PigeonPlease
 
 
+also note that this read-me is AI Generated
+
+
 A one-screen browser game about running a carrier-pigeon post office with the
 **Pigeonhole Principle**. Customers hand over order slips; you stamp ACCEPT or
 DENIED. Accept and you must build a valid solution on the prop and ring the bell.
