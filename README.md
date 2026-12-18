@@ -1,7 +1,7 @@
 # Pigeon, Please!
 
 
-NOTE: It is playable in browser at owenkeyt.github.io/pigeonplease
+NOTE: It is playable in browser at owenkeyt.github.io/PigeonPlease
 
 
 A one-screen browser game about running a carrier-pigeon post office with the
