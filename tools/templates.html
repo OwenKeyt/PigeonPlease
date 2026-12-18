@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pigeon, Please! — art slot templates</title>
+<style>
+  body { margin: 0; padding: 24px 32px 60px; background: #1a1412; color: #f7ecd4; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  p.lead { margin: 0 0 18px; color: #cdbfa6; max-width: 900px; }
+  .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 22px; }
+  button { background: #7a4a2e; color: #fff6e4; border: 0; border-radius: 10px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  button:hover { background: #8d5838; }
+  .count { color: #cdbfa6; }
+  .slot { display: grid; grid-template-columns: 360px 1fr; gap: 20px; padding: 16px; margin-bottom: 14px; background: #2a211d; border-radius: 12px; }
+  .prev { display: flex; align-items: center; justify-content: center; min-height: 120px; border-radius: 8px;
+          background: repeating-conic-gradient(#3a302b 0% 25%, #2f2622 0% 50%) 50% / 20px 20px; }
+  .prev canvas { max-width: 340px; max-height: 260px; }
+  .name { font: 600 18px ui-monospace, Menlo, Consolas, monospace; }
+  .tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 6px; font-size: 12px; vertical-align: 2px; }
+  .req { background: #c85a48; } .opt { background: #5a3620; }
+  .meta { color: #cdbfa6; margin: 6px 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+  .note { margin: 6px 0 10px; }
+  .loaded { color: #7fd38f; } .missing { color: #ffb36b; }
+  h2 { margin: 28px 0 12px; font-size: 20px; color: #f6d57f; }
+</style>
+</head>
+<body>
+<h1>Pigeon, Please! — art slot templates</h1>
+<p class="lead">Every picture in the game is one of these slots. Draw each PNG at <b>2×</b> the slot size with a transparent background,
+save it with the exact file name, and drop it into <code>assets/</code>. In each template: the faint grey shape is the stand-in,
+the <span style="color:#00e5ff">cyan border</span> is the edge of your PNG, the <span style="color:#ff4dff">magenta crosshair</span> is the anchor,
+and <span style="color:#ff4dff">magenta dashed lines</span> are guides (sill line, cubby openings, text areas).</p>
+<div class="bar">
+  <button id="all">Download all templates</button>
+  <span class="count" id="count"></span>
+</div>
+<div id="list"></div>
+
+<canvas id="stage" width="1280" height="720" style="display:none"></canvas>
+<script>window.PIGEON_NO_BOOT = true;</script>
+<script src="../js/sketch.js"></script>
+<script src="../js/audio.js"></script>
+<script src="../js/levels.js"></script>
+<script src="../js/props.js"></script>
+<script src="../js/game.js"></script>
+<script>
+(function () {
+  'use strict';
+  Art.force = true;                      // always render the stand-ins
+  const nameFor = {};
+  LEVELS.forEach((L) => { nameFor[L.key] = L.name; });
+
+  // One template per slot, at 2x: transparent, stand-in at 35%, cyan border, magenta anchor + guides, name and size.
+  function renderTemplate(key) {
+    const s = Art.slots[key];
+    const cv = document.createElement('canvas');
+    cv.width = s.w * 2; cv.height = s.h * 2;
+    const c = cv.getContext('2d');
+    c.save(); c.scale(2, 2);
+    c.save(); c.globalAlpha = 0.35; if (s.ph) s.ph(c, nameFor[key]); c.restore();
+    if (s.guide) { c.save(); s.guide(c); c.restore(); }
+    c.restore();
+    c.strokeStyle = '#00e5ff'; c.lineWidth = 2; c.strokeRect(1, 1, cv.width - 2, cv.height - 2);
+    if (s.anchor) {
+      const [ax, ay] = s.anchor, L = Math.max(10, Math.min(28, Math.min(cv.width, cv.height) / 6));
+      c.strokeStyle = '#ff00ff'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(ax - L, ay); c.lineTo(ax + L, ay); c.moveTo(ax, ay - L); c.lineTo(ax, ay + L); c.stroke();
+      c.beginPath(); c.arc(ax, ay, 5, 0, Math.PI * 2); c.stroke();
+    }
+    const label = key + '  ' + cv.width + '×' + cv.height + ' px';
+    const fs = Math.max(9, Math.min(14, cv.width / label.length * 1.6));
+    c.font = fs + 'px monospace'; c.textBaseline = 'top';
+    c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(4, 4, c.measureText(label).width + 8, fs + 6);
+    c.fillStyle = '#00e5ff'; c.fillText(label, 8, 7);
+    return cv;
+  }
+
+  function download(key) {
+    const a = document.createElement('a');
+    a.href = renderTemplate(key).toDataURL('image/png');
+    a.download = key + '_TEMPLATE.png';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  // check which drawings exist (real Art.ok, not the forced stand-ins)
+  Art.force = false; Art.load('../assets/'); Art.force = true;
+
+  const list = document.getElementById('list');
+  const required = Art.order.filter((k) => Art.slots[k].required), optional = Art.order.filter((k) => !Art.slots[k].required);
+  function section(title, keys) {
+    const h = document.createElement('h2'); h.textContent = title + ' (' + keys.length + ')'; list.appendChild(h);
+    keys.forEach((key) => {
+      const s = Art.slots[key];
+      const row = document.createElement('div'); row.className = 'slot';
+      const prev = document.createElement('div'); prev.className = 'prev'; prev.appendChild(renderTemplate(key));
+      const info = document.createElement('div');
+      info.innerHTML =
+        '<div class="name">' + key + '.png<span class="tag ' + (s.required ? 'req">required' : 'opt">optional') + '</span></div>' +
+        '<div class="meta">slot ' + s.w + ' × ' + s.h + ' game px · draw at ' + s.w * 2 + ' × ' + s.h * 2 + ' px' +
+        (s.anchor ? ' · anchor (' + s.anchor[0] + ', ' + s.anchor[1] + ') PNG px' : '') + ' · group ' + s.group + '</div>' +
+        '<div class="note">' + s.note + '</div>' +
+        '<div class="meta">status: <span class="st missing" data-key="' + key + '">not drawn yet</span></div>';
+      const btn = document.createElement('button'); btn.textContent = 'Download ' + key + '_TEMPLATE.png'; btn.onclick = () => download(key);
+      info.appendChild(btn);
+      row.appendChild(prev); row.appendChild(info); list.appendChild(row);
+    });
+  }
+  section('Required slots', required);
+  section('Optional slots (each has a plain fallback)', optional);
+
+  function refresh() {
+    document.querySelectorAll('.st').forEach((el) => {
+      const ok = !!Art.ok[el.dataset.key];
+      el.textContent = ok ? 'drawn ✓' : 'not drawn yet';
+      el.className = 'st ' + (ok ? 'loaded' : 'missing');
+    });
+    document.getElementById('count').textContent = Art.requiredDone() + ' / ' + Art.requiredCount() + ' required drawings done · ' + Art.order.length + ' slots in all';
+  }
+  refresh(); setInterval(refresh, 800);
+
+  document.getElementById('all').onclick = () => { Art.order.forEach((k, i) => setTimeout(() => download(k), i * 250)); };
+  window.renderTemplate = renderTemplate;
+  window.templateKeys = Art.order.slice();
+})();
+</script>
+</body>
+</html>
